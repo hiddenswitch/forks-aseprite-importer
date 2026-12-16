@@ -1,5 +1,11 @@
 # Changelog
 
+## [6.0.0-hiddenswitch.3]
+
+- Import selected first-frame layer trees as world and uGUI prefab subassets and a UI Toolkit template.
+- Bake editable labels from hash-matched licensed fonts, with raster fallback and bitmap font export.
+- Isolate named slice groups at any depth and preserve their bounds, pivots and nine-patch borders.
+
 
 ## [6.0.0] - 2026-05-19
 ### Fixed

@@ -11,6 +11,8 @@
         "Unity.Mathematics",
         "Unity.Collections",
         "Unity.TextMeshPro",
+        "UnityEngine.UI",
+        "Unity.2D.Aseprite.Layout",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Universal.2D.Runtime"
     ],

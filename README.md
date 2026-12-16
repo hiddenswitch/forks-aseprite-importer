@@ -3,13 +3,13 @@
 Hidden Switch fork of [Unity 2D Aseprite Importer 6.0.0](https://github.com/needle-mirror/com.unity.2d.aseprite/tree/6.0.0), for Unity 6000.6. Keep the existing package name and importer GUIDs. Replace the registry entry in Packages/manifest.json with the Git dependency below. Pin a release or commit for reproducible builds.
 
 ```json
-"com.unity.2d.aseprite": "https://github.com/hiddenswitch/forks-aseprite-importer.git#v6.0.0-hiddenswitch.2"
+"com.unity.2d.aseprite": "https://github.com/hiddenswitch/forks-aseprite-importer.git#hiddenswitch/slices"
 ```
 
 ## Use a slice
 
 1. Draw a named [Aseprite slice](https://www.aseprite.org/docs/slices/). Optionally set a nine-patch center and pivot. Save the layered .ase or .aseprite file.
-2. By default each slice crops the visible composition. To isolate moving artwork, put its layers in a top-level group named `Slice - Name` for a slice named `Name`. The group name is a Unity selection convention. Both editors store it as an ordinary group. Hidden groups follow the importer's Include Hidden Layers setting.
+2. By default each slice crops the visible composition. To isolate moving artwork, put its layers in a group at any depth named `Slice - Name` for a slice named `Name`. The group name is a Unity selection convention. Both editors store it as an ordinary group. Hidden groups follow the importer's Include Hidden Layers setting.
 3. In Unity, expand the asset and choose the named Sprite subasset. The standard sprites, animation clips and main asset remain available. For UI set Image Type to Sliced, enable Fill Center, and resize the RectTransform. Keep the RectTransform pivot aligned with the sprite pivot for anchored growth.
 
 The [0x2022 format](https://github.com/aseprite/aseprite/blob/main/docs/ase-file-specs.md#slice-chunk-0x2022) uses integer coordinates relative to the upper-left of the slice for both the center and pivot. The canvas origin is used only for cropping. For bounds W × H, a center (x, y, w, h) becomes Unity borders (x, H-y-h, W-x-w, y) in left, bottom, right, top order. Pivot (px, py) becomes (px/W, 1-py/H). Missing pivots default to the center and missing borders to zero. Transparent margins are retained. Invalid centers warn and use zero borders.
@@ -54,3 +54,61 @@ void Apply(UnityEngine.UIElements.Label label)
 Use integer multiples of the native size and align the final panel or canvas scale to whole screen pixels for crisp edges. This static atlas has no font file to synthesize missing characters. Author missing glyphs in the source or configure a fallback in the consuming project.
 
 Run the EditMode filter `UnityEditor.U2D.Aseprite.Tests.BitmapFontTests` to check import and reimport, glyph bearings, space advance, transparency, supplementary characters, atlas sharing, and UI Toolkit font assignment.
+
+## Opt-in hierarchy layouts
+
+Use Unity 6000.6 with TMP Essential Resources installed. Select a regular .aseprite or .ase file in the Project view. Open **Layer hierarchy** and choose World, Canvas, Toolkit or any combination. **Toggle hierarchy root…** selects a layer or group and includes its descendants. The menu prefers stable IDs. Roots also accept exact case-sensitive paths such as `Menu/Ticket` or `#ticket`. An empty list selects nothing. Add any licensed project fonts and click Apply.
+
+Expand the source file in the Project view. The importer creates subassets inside that asset. Drag **World Layout** into a scene or **Canvas Layout** under an existing Canvas. These are imported prefab roots. Store edits as scene overrides or in a wrapper prefab. The normal main asset and named slices remain available. Avoid displaying the original composition beneath a second copy of the same artwork.
+
+- World uses SpriteRenderer and TextMeshPro. The canvas center is the origin. One source pixel spans 1 / pixels-per-unit world units. Sorting order follows the layer stack.
+- Canvas uses Image and TextMeshProUGUI. Use a pixel-perfect Canvas with one UI unit per pixel and matching reference pixels per unit. Sibling order follows the source stack.
+- **UI Toolkit** is a reusable runtime template with absolute positioning, transform origins, sprite backgrounds and editable Standard TextCore labels. Reference `Unity.2D.Aseprite.Layout` from your assembly and assign the template subasset to the field below. It instantiates a fresh tree on each call. It does not write a UXML file or produce a VisualTreeAsset.
+
+```csharp
+using UnityEngine;
+using UnityEngine.UIElements;
+using UnityEngine.U2D.Aseprite;
+
+public class ShowTicket : MonoBehaviour
+{
+    public AsepriteTemplate template;
+    public UIDocument panel;
+
+    void OnEnable()
+    {
+        var tree = template.Instantiate();
+        panel.rootVisualElement.Add(tree);
+        var label = tree.Q<Label>("ticket-label");
+        if (label != null) label.text = "Mushroom\nPizza";
+    }
+}
+```
+
+The layout represents frame zero. A selected hidden layer stays present and inactive. The top selected node inherits ancestor visibility. Child visibility is local. Pixel layers use normal alpha compositing with source layer and cel opacity baked into textures. Use opaque groups and normal blending. Group opacity, adjustment effects, masks, non-normal blending, cel z-index, animation and tilemaps are outside the layout model. A plain group without a slice is a zero-sized pivot container with visible overflow. Author unique slice group names. Named sprite composition includes descendants at any depth. A hierarchy sprite uses the bounds, pivot and nine-patch center of its **direct** `Slice - Name` parent. Resize the leaf SpriteRenderer.size, Image RectTransform or background element to stretch it. Explicit node pivots take precedence.
+
+### Identity and text metadata
+
+Put UTF-8 metadata in layer user data text. Use one literal newline between the header and JSON. Pivots and rects use absolute top-left canvas pixels. A rect contains x, y, width and height. The slice format still uses relative coordinates. Example group metadata follows.
+
+```text
+besprited:node:v1
+{"id":"ticket","pivot":[724,147]}
+```
+
+Give a text layer its own raster ink, separate from the background. A recognized label replaces only that ink inside the layouts. Normal named sprites retain the original pixels.
+
+```text
+besprited:text:v1
+{"id":"ticket-label","text":"Pepperoni\nPizza","font":"PixelOperator8","fontSha256":"5cccb9ef6cf18977b6e5721d49a1a6e78dd6a6f1c4f69537470f7dc1dc829ffc","license":"CC0-1.0","rect":[695,162,58,18],"pivot":[695,162],"size":8,"lineHeight":11,"color":"#352F44","margins":[0,0,0,0],"align":"left","verticalAlign":"top","antialias":false}
+```
+
+Use unique, immutable IDs without slash characters on each selected node and ancestor. Unity object names use those IDs so label edits, layer renames and sibling reordering keep the same binding paths. The template retains source display names too. IDs fall back to the layer UUID, then a hash of the path. Keep the .meta file. Changing IDs, losing UUIDs, renaming path-based nodes, reparenting, changing output or component type, or switching to raster fallback can invalidate references. Font identifiers include the file hash, pixel size and line advance. Duplicate IDs are an import error.
+
+**Licensed Fonts** is an explicit allowlist of Font assets under Assets. Import only files you can redistribute and retain their license. Neither family name nor license metadata grants permission. The importer compares the exact file SHA-256 and never looks up or copies installed OS fonts. Missing metadata keeps pixels. Unmatched fonts, missing TMP bitmap shaders, unsupported glyphs, malformed layouts or requested antialiasing fall back to the source raster. Label alpha multiplies the metadata alpha by the source layer and cel opacity.
+
+The rasterizer bakes a single 1024 × 1024 point-filtered bitmap atlas per backend, font digest, size and line advance. Size is 1 to 128 pixels per em. It requests printable ASCII, Extra Characters and source text for the font. Stay within the available glyphs and atlas capacity. Use explicit newlines, positive line height, margins in left/top/right/bottom order, left/center/right and top/middle/bottom alignment. The top anchor uses the capital height. Left alignment compensates the first glyph bearing. Centered Toolkit text includes a one-pixel rounding adjustment calibrated on PixelOperator8. Check other fonts and fractional scales in your target renderer. Labels use plain text with overflow and no wrapping. Scale at integer multiples for crisp pixels or reimport at another size. These fonts are static bitmaps. To save a separate snapshot select the generated TMP or TextCore font and use **Assets → Export Aseprite Bitmap Font**. Its own material and atlas are embedded in the .asset. Keep the font license with the export.
+
+### Regression checks
+
+Enable the package in manifest testables and run the EditMode filter `UnityEditor.U2D.Aseprite.Tests`. Synthetic fixtures cover hidden raster fallback, selection, nested slice clipping, alpha isolation, Y orientation, nine-slice settings, component references, source rename and reordering. For a project acceptance test at 1×, render only the text over white in each backend and compare the complete ink mask and RGB to the source cel. Save instances of both layouts in a scene and a wrapper prefab with label overrides. Store direct references to their nested transforms, components, sprites and fonts. Edit the source pixels, layer names, order and label text without changing IDs. Force reimport and reopen Unity. Check the direct references, local file IDs, updated defaults and retained overrides.

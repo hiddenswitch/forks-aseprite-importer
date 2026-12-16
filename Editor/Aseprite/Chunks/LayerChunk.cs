@@ -124,6 +124,9 @@ namespace UnityEditor.U2D.Aseprite
 
         bool m_HasUuid;
 
+        /// <summary>Optional user data immediately following the layer.</summary>
+        public UserDataChunk dataChunk { get; internal set; }
+
         internal LayerChunk(uint chunkSize, bool hasUuid) : base(chunkSize)
         {
             m_HasUuid = hasUuid;

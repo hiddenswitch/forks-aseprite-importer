@@ -203,7 +203,8 @@ namespace UnityEditor.U2D.Aseprite
                 var layersFromFile = ExtractLayersFromFile(asepriteFile, m_CanvasSize);
                 
                 // Process layers
-                var sliceGroups = layersFromFile.FindAll(l => l.layerType == LayerTypes.Group && l.parentIndex == -1 && l.name.StartsWith("Slice - ", StringComparison.Ordinal));
+                ImportHierarchy(ctx, layersFromFile);
+                var sliceGroups = layersFromFile.FindAll(l => l.layerType == LayerTypes.Group && l.name.StartsWith("Slice - ", StringComparison.Ordinal));
                 FilterOutLayers(layersFromFile, includeHiddenLayers);
                 ImportSlices(ctx, layersFromFile, sliceGroups);
                 UpdateCellNames(layersFromFile, layerImportMode == LayerImportModes.MergeFrame);

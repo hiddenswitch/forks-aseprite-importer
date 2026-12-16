@@ -147,6 +147,9 @@ namespace UnityEditor.U2D.Aseprite
 
             switch (firstNonDataChunk.chunkType)
             {
+                case ChunkTypes.Layer:
+                    ((LayerChunk)firstNonDataChunk).dataChunk = userData;
+                    break;
                 case ChunkTypes.Cell:
                     ((CellChunk)firstNonDataChunk).dataChunk = userData;
                     break;

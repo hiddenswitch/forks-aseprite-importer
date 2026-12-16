@@ -253,10 +253,36 @@ namespace UnityEditor.U2D.Aseprite
             SetupPlatformSettingsContainer(spriteActorContainer);
             SetupAdvancedContainer(spriteActorContainer);
 
+            spriteActorContainer.Add(new PropertyField(serializedObject.FindProperty("m_Hierarchy"), "Layer hierarchy"));
+            if (targets.Length == 1)
+                spriteActorContainer.Add(new Button(ChooseHierarchyRoot) { text = "Toggle hierarchy root…" });
             var applyRevertContainer = new IMGUIContainer(ApplyRevertGUI);
             spriteActorContainer.Add(applyRevertContainer);
 
             return spriteActorContainer;
+        }
+
+        void ChooseHierarchyRoot()
+        {
+            var menu = new GenericMenu();
+            var roots = serializedObject.FindProperty("m_Hierarchy").FindPropertyRelative("roots");
+            var selected = new List<string>();
+            for (int i = 0; i < roots.arraySize; ++i) selected.Add(roots.GetArrayElementAtIndex(i).stringValue);
+            foreach (var (path, selector) in ((AsepriteImporter)target).HierarchyChoices())
+            {
+                var index = selected.FindIndex(s => s == path || s == selector);
+                menu.AddItem(new GUIContent(path.Replace("/", " › ")), index >= 0, () =>
+                {
+                    if (index >= 0) roots.DeleteArrayElementAtIndex(index);
+                    else
+                    {
+                        roots.arraySize++;
+                        roots.GetArrayElementAtIndex(roots.arraySize - 1).stringValue = selector;
+                    }
+                    serializedObject.ApplyModifiedProperties();
+                });
+            }
+            menu.ShowAsContext();
         }
 
         void SetupGeneralContainer(VisualElement root)
