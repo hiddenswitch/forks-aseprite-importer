@@ -55,6 +55,40 @@ Use integer multiples of the native size and align the final panel or canvas sca
 
 Run the EditMode filter `UnityEditor.U2D.Aseprite.Tests.BitmapFontTests` to check import and reimport, glyph bearings, space advance, transparency, supplementary characters, atlas sharing, and UI Toolkit font assignment.
 
+### Colored bitmap faces
+
+Without metadata the importer keeps white ink and the original alpha for tinting. To preserve palette colors, put one marker in one layer's User Data text. The header and JSON are separated by a literal newline. For `RivieraLCD.font.aseprite` use
+
+```text
+besprited:font:v1
+{"family":"RivieraLCD","style":"Regular","color":true}
+```
+
+For `RivieraLCDItalic.font.aseprite` use the same family and set `"style":"Italic"`. Each source keeps its own TMP font, UI Toolkit font, material and RGBA atlas. The file stem identifies the subassets in the Project view. Keep each source .meta file for stable bindings. A malformed or duplicate marker fails font generation.
+
+Use normal styling and a white tint. The italic face already contains slanted pixels. Switch the actual font references and assign the matching TMP material. This example takes the two subassets from the desired face.
+
+```csharp
+using UnityEngine;
+using UnityEngine.UIElements;
+using TMPro;
+
+static void ApplyFace(TMP_Text text, Label label, TMP_FontAsset tmp,
+                      UnityEngine.TextCore.Text.FontAsset core)
+{
+    text.font = tmp;
+    text.fontSharedMaterial = tmp.material;
+    text.fontStyle = FontStyles.Normal;
+    text.color = Color.white;
+    label.style.unityTextGenerator = TextGeneratorType.Standard;
+    label.style.unityFontStyleAndWeight = FontStyle.Normal;
+    label.style.unityFontDefinition = FontDefinition.FromSDFFont(core);
+    label.style.color = Color.white;
+}
+```
+
+Color faces use UI/Default and the hinted color render mode. Keep one transparent pixel between glyphs, including across opposite edges of the repeating atlas. This protects against adjacent texels when Unity expands the glyph quad. The blank space can be outside the Unicode slice, keeping the original advance. Preserve the 26-pixel cell and 20-pixel baseline. For a 1× check, render the same string at integer coordinates, switch faces and switch back. Compare the full output to the source glyph cells, including edge characters and translucent pixels.
+
 ## Opt-in hierarchy layouts
 
 Use Unity 6000.6 with TMP Essential Resources installed. Select a regular .aseprite or .ase file in the Project view. Open **Layer hierarchy** and choose World, Canvas, Toolkit or any combination. **Toggle hierarchy root…** selects a layer or group and includes its descendants. The menu prefers stable IDs. Roots also accept exact case-sensitive paths such as `Menu/Ticket` or `#ticket`. An empty list selects nothing. Add any licensed project fonts and click Apply.

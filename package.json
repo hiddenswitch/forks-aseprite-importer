@@ -1,6 +1,6 @@
 {
   "name": "com.unity.2d.aseprite",
-  "version": "6.0.0-hiddenswitch.3",
+  "version": "6.0.0-hiddenswitch.4",
   "unity": "6000.6",
   "unityRelease": "0a6",
   "displayName": "2D Aseprite Importer",

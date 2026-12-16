@@ -1,5 +1,10 @@
 # Changelog
 
+## [6.0.0-hiddenswitch.4]
+
+- Preserve opt-in RGBA bitmap faces and family/style metadata in TMP and Standard TextCore.
+- Keep original tintable alpha behavior for unmarked Unicode atlases.
+
 ## [6.0.0-hiddenswitch.3]
 
 - Import selected first-frame layer trees as world and uGUI prefab subassets and a UI Toolkit template.

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using TMPro;
 using UnityEditor.AssetImporters;
 using UnityEngine;
@@ -16,8 +17,40 @@ namespace UnityEditor.U2D.Aseprite
         const int FontHeight = 26;
         const int FontBaseline = 20;
 
+        [Serializable]
+        class BitmapFace
+        {
+#pragma warning disable 0649
+            public string family, style;
+            public bool color;
+#pragma warning restore 0649
+        }
+
+        BitmapFace ReadBitmapFace(AssetImportContext ctx)
+        {
+            const string header = "besprited:font:v1\n";
+            var markers = m_AsepriteFile.frameData.SelectMany(f => f.chunks).OfType<LayerChunk>()
+                .Select(layer => layer.dataChunk?.text)
+                .Where(data => data != null && data.StartsWith(header, StringComparison.Ordinal)).ToArray();
+            if (markers.Length == 0) return new BitmapFace();
+            if (markers.Length == 1)
+            {
+                try
+                {
+                    var face = JsonUtility.FromJson<BitmapFace>(markers[0].Substring(header.Length));
+                    if (face != null && !string.IsNullOrWhiteSpace(face.family) &&
+                        face.style is "Regular" or "Italic") return face;
+                }
+                catch (ArgumentException) { }
+            }
+            ctx.LogImportError("Expected one besprited:font:v1 marker with a family and Regular or Italic style.");
+            return null;
+        }
+
         void ImportBitmapFont(AssetImportContext ctx, List<Layer> layers, List<SliceChunk> slices)
         {
+            var settings = ReadBitmapFace(ctx);
+            if (settings == null) return;
             var glyphs = new SortedDictionary<uint, RectInt>();
             foreach (var slice in slices)
             {
@@ -53,7 +86,9 @@ namespace UnityEditor.U2D.Aseprite
             var merged = CellTasks.MergeCells(frames, family)[0];
             var atlas = new Texture2D(m_CanvasSize.x, m_CanvasSize.y, TextureFormat.RGBA32, false)
             {
-                name = family + " Atlas", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp
+                name = family + " Atlas", filterMode = FilterMode.Point,
+                // Let edge glyphs sample the opposite transparent gutter instead of duplicating ink.
+                wrapMode = settings.color ? TextureWrapMode.Repeat : TextureWrapMode.Clamp
             };
             try
             {
@@ -62,10 +97,10 @@ namespace UnityEditor.U2D.Aseprite
                 for (var y = 0; y < atlas.height; ++y)
                     for (var x = 0; x < atlas.width; ++x)
                     {
-                        var alpha = source.Contains(new Vector2Int(x, y))
-                            ? merged.image[(y - source.y) * source.width + x - source.x].a
-                            : (byte)0;
-                        pixels[y * atlas.width + x] = new Color32(255, 255, 255, alpha);
+                        var rgba = source.Contains(new Vector2Int(x, y))
+                            ? merged.image[(y - source.y) * source.width + x - source.x]
+                            : default;
+                        pixels[y * atlas.width + x] = settings.color ? rgba : new Color32(255, 255, 255, rgba.a);
                     }
             }
             finally
@@ -74,23 +109,25 @@ namespace UnityEditor.U2D.Aseprite
             }
             atlas.Apply(false, false);
             ctx.AddObjectToAsset("bitmap-atlas", atlas);
-            var shader = Shader.Find("TextMeshPro/Mobile/Bitmap") ?? Shader.Find("UI/Default");
+            // TMP's mobile bitmap shader samples only alpha. UI/Default preserves the RGBA atlas.
+            var shader = settings.color ? Shader.Find("UI/Default") :
+                Shader.Find("TextMeshPro/Mobile/Bitmap") ?? Shader.Find("UI/Default");
             var material = new Material(shader) { name = family + " Bitmap", mainTexture = atlas };
             ctx.AddObjectToAsset("bitmap-material", material);
 
             var face = new FaceInfo
             {
-                familyName = family, styleName = "Regular", pointSize = FontHeight, scale = 1,
+                familyName = settings.family ?? family, styleName = settings.style ?? "Regular", pointSize = FontHeight, scale = 1,
                 lineHeight = FontHeight, ascentLine = FontBaseline, capLine = 18, meanLine = 14,
                 descentLine = FontBaseline - FontHeight, underlineOffset = -2, underlineThickness = 1,
                 strikethroughOffset = 7, strikethroughThickness = 1, superscriptSize = .6f, subscriptSize = .6f
             };
-            var tmp = CreateFont<TMP_FontAsset>(family + " TMP", atlas);
+            var tmp = CreateFont<TMP_FontAsset>(family + " TMP", atlas, settings.color);
             tmp.faceInfo = face;
             tmp.atlasPopulationMode = AtlasPopulationMode.Static;
             tmp.atlasTextures = new[] { atlas };
             tmp.material = material;
-            var ui = CreateFont<Core.FontAsset>(family + " UI Toolkit", atlas);
+            var ui = CreateFont<Core.FontAsset>(family + " UI Toolkit", atlas, settings.color);
             ui.faceInfo = face;
 #pragma warning disable CS0618 // Hand-authored bitmap glyphs require Standard text generation and a static atlas.
             ui.atlasPopulationMode = Core.AtlasPopulationMode.Static;
@@ -116,7 +153,7 @@ namespace UnityEditor.U2D.Aseprite
         }
 
         // Unity exposes these metrics as internal setters in both text implementations.
-        static T CreateFont<T>(string label, Texture2D atlas) where T : ScriptableObject
+        static T CreateFont<T>(string label, Texture2D atlas, bool color) where T : ScriptableObject
         {
             var font = ScriptableObject.CreateInstance<T>();
             font.name = label;
@@ -124,7 +161,10 @@ namespace UnityEditor.U2D.Aseprite
             serialized.FindProperty("m_Version").stringValue = "1.1.0";
             serialized.FindProperty("m_AtlasWidth").intValue = atlas.width;
             serialized.FindProperty("m_AtlasHeight").intValue = atlas.height;
-            serialized.FindProperty("m_AtlasRenderMode").intValue = (int)GlyphRenderMode.RASTER;
+            // Standard TextCore expands COLOR quads by six texels. COLOR_HINTED with zero
+            // atlas padding limits sampling to one texel beyond each glyph in Unity 6000.6.
+            if (color) serialized.FindProperty("m_AtlasPadding").intValue = 0;
+            serialized.FindProperty("m_AtlasRenderMode").intValue = (int)(color ? GlyphRenderMode.COLOR_HINTED : GlyphRenderMode.RASTER);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return font;
         }
