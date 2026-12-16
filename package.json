@@ -1,6 +1,6 @@
 {
   "name": "com.unity.2d.aseprite",
-  "version": "6.0.0-hiddenswitch.1",
+  "version": "6.0.0-hiddenswitch.2",
   "unity": "6000.6",
   "unityRelease": "0a6",
   "displayName": "2D Aseprite Importer",
@@ -14,6 +14,7 @@
   ],
   "category": "2D",
   "dependencies": {
+    "com.unity.ugui": "2.6.0",
     "com.unity.2d.sprite": "1.0.0",
     "com.unity.2d.tilemap": "1.0.0",
     "com.unity.2d.common": "15.0.0",

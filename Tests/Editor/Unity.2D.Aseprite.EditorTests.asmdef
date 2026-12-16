@@ -1,6 +1,7 @@
 {
     "name": "Unity.2D.Aseprite.EditorTests",
     "references": [
+        "Unity.TextMeshPro",
         "Unity.2D.Aseprite.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

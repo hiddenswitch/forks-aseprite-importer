@@ -13,6 +13,11 @@ namespace UnityEditor.U2D.Aseprite
         void ImportSlices(AssetImportContext ctx, List<Layer> layers, List<Layer> groups)
         {
             var slices = m_AsepriteFile.frameData.SelectMany(f => f.chunks).OfType<SliceChunk>().ToList();
+            if (System.IO.Path.GetFileNameWithoutExtension(ctx.assetPath).EndsWith(".font", StringComparison.OrdinalIgnoreCase))
+            {
+                ImportBitmapFont(ctx, layers, slices);
+                return;
+            }
             if (slices.Count == 0 || importMode == FileImportModes.TileSet)
                 return;
 
