@@ -14,7 +14,7 @@ namespace UnityEditor.U2D.Aseprite
     /// ScriptedImporter to import Aseprite files
     /// </summary>
     // Version using unity release + 5 digit padding for future upgrade. Eg 2021.2 -> 21200000
-    [ScriptedImporter(21300004, new string[] { "aseprite", "ase" }, AllowCaching = true)]
+    [ScriptedImporter(21300005, new string[] { "aseprite", "ase" }, AllowCaching = true)]
     [HelpURL("https://docs.unity3d.com/Packages/com.unity.2d.aseprite@latest")]
     public partial class AsepriteImporter : ScriptedImporter, ISpriteEditorDataProvider
     {
@@ -203,7 +203,9 @@ namespace UnityEditor.U2D.Aseprite
                 var layersFromFile = ExtractLayersFromFile(asepriteFile, m_CanvasSize);
                 
                 // Process layers
+                var sliceGroups = layersFromFile.FindAll(l => l.layerType == LayerTypes.Group && l.parentIndex == -1 && l.name.StartsWith("Slice - ", StringComparison.Ordinal));
                 FilterOutLayers(layersFromFile, includeHiddenLayers);
+                ImportSlices(ctx, layersFromFile, sliceGroups);
                 UpdateCellNames(layersFromFile, layerImportMode == LayerImportModes.MergeFrame);
                 
                 // Merging new and old data

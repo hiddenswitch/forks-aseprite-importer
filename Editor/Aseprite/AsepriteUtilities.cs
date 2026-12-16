@@ -13,13 +13,10 @@ namespace UnityEditor.U2D.Aseprite
         public static string ReadString(BinaryReader reader)
         {
             var strLength = reader.ReadUInt16();
-            var text = "";
-            for (var m = 0; m < strLength; ++m)
-            {
-                var character = (char)reader.ReadByte();
-                text += character;
-            }
-            return text;
+            var data = reader.ReadBytes(strLength);
+            if (data.Length != strLength)
+                throw new EndOfStreamException();
+            return System.Text.Encoding.UTF8.GetString(data);
         }
 
         public static byte[] ReadAndDecompressedData(BinaryReader reader, int dataLength)
