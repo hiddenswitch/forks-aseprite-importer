@@ -25,6 +25,7 @@ namespace UnityEditor.U2D.Aseprite
             var requests = new Dictionary<int, List<(string name, SliceChunk.Key key, int frame)>>();
             foreach (var slice in slices)
             {
+                if (m_ComposedSlices.Contains(slice)) continue;
                 var group = groups.Find(l => l.name == "Slice - " + slice.name);
                 if (group != null && !layers.Contains(group))
                     continue;
@@ -88,7 +89,7 @@ namespace UnityEditor.U2D.Aseprite
             }
         }
 
-        void RegisterSlice(AssetImportContext ctx, string id, SliceChunk.Key key, Cell merged)
+        Sprite RegisterSlice(AssetImportContext ctx, string id, SliceChunk.Key key, Cell merged, string assetId = null)
         {
             var bounds = key.bounds;
             var w = bounds.width;
@@ -96,7 +97,7 @@ namespace UnityEditor.U2D.Aseprite
             if (w > SystemInfo.maxTextureSize || h > SystemInfo.maxTextureSize || (long)w * h > int.MaxValue / 4)
             {
                 ctx.LogImportWarning($"Skipping oversized slice '{id}' ({w} x {h}).");
-                return;
+                return null;
             }
 
             var border = Vector4.zero;
@@ -138,8 +139,10 @@ namespace UnityEditor.U2D.Aseprite
             texture.Apply(false, !m_TextureImporterSettings.readable);
             var sprite = Sprite.Create(texture, new Rect(0, 0, w, h), pivot, pixelsPerUnit, 0, SpriteMeshType.FullRect, border);
             sprite.name = id;
-            ctx.AddObjectToAsset("slice-texture:" + id, texture);
-            ctx.AddObjectToAsset("slice-sprite:" + id, sprite);
+            assetId ??= id;
+            ctx.AddObjectToAsset("slice-texture:" + assetId, texture);
+            ctx.AddObjectToAsset("slice-sprite:" + assetId, sprite);
+            return sprite;
         }
     }
 }

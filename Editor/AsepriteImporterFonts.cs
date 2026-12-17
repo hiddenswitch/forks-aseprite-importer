@@ -14,8 +14,6 @@ namespace UnityEditor.U2D.Aseprite
 {
     public partial class AsepriteImporter
     {
-        const int FontHeight = 26;
-        const int FontBaseline = 20;
 
         [Serializable]
         class BitmapFace
@@ -51,6 +49,9 @@ namespace UnityEditor.U2D.Aseprite
         {
             var settings = ReadBitmapFace(ctx);
             if (settings == null) return;
+            // A native pivot can set a common baseline. Preserve the original
+            // 26px face convention for unmarked sheets already in projects.
+            int height = 0, baseline = 0;
             var glyphs = new SortedDictionary<uint, RectInt>();
             foreach (var slice in slices)
             {
@@ -66,11 +67,13 @@ namespace UnityEditor.U2D.Aseprite
                 }
 
                 var r = slice.keys[0].bounds;
-                if (r.width <= 0 || r.height != FontHeight || r.x < 0 || r.y < 0 ||
+                int sliceBaseline = slice.keys[0].pivot?.y ?? (r.height == 26 ? 20 : r.height);
+                if (height == 0) { height = r.height; baseline = sliceBaseline; }
+                if (r.width <= 0 || r.height <= 0 || r.height != height || sliceBaseline != baseline || sliceBaseline < 0 || sliceBaseline > height || r.x < 0 || r.y < 0 ||
                     r.width > m_CanvasSize.x - r.x || r.height > m_CanvasSize.y - r.y ||
                     !glyphs.TryAdd(code, r))
                 {
-                    ctx.LogImportError($"Duplicate or invalid slice '{slice.name}'. Use unique, in-bounds {FontHeight}px-high cells.");
+                    ctx.LogImportError($"Duplicate or invalid slice '{slice.name}'. Use unique, in-bounds {height}px-high cells.");
                     return;
                 }
             }
@@ -117,9 +120,9 @@ namespace UnityEditor.U2D.Aseprite
 
             var face = new FaceInfo
             {
-                familyName = settings.family ?? family, styleName = settings.style ?? "Regular", pointSize = FontHeight, scale = 1,
-                lineHeight = FontHeight, ascentLine = FontBaseline, capLine = 18, meanLine = 14,
-                descentLine = FontBaseline - FontHeight, underlineOffset = -2, underlineThickness = 1,
+                familyName = settings.family ?? family, styleName = settings.style ?? "Regular", pointSize = height, scale = 1,
+                lineHeight = height, ascentLine = baseline, capLine = Math.Min(18, baseline), meanLine = Math.Min(14, baseline),
+                descentLine = baseline - height, underlineOffset = -2, underlineThickness = 1,
                 strikethroughOffset = 7, strikethroughThickness = 1, superscriptSize = .6f, subscriptSize = .6f
             };
             var tmp = CreateFont<TMP_FontAsset>(family + " TMP", atlas, settings.color);
@@ -138,7 +141,7 @@ namespace UnityEditor.U2D.Aseprite
             {
                 var rect = InkBounds(atlas, cell);
                 var metrics = new GlyphMetrics(rect.width, rect.height, rect.x - cell.x,
-                    FontBaseline - (atlas.height - rect.y - rect.height - cell.y), cell.width);
+                    baseline - (atlas.height - rect.y - rect.height - cell.y), cell.width);
                 var glyph = new Glyph(code + 1, metrics, rect, 1, 0);
                 tmp.glyphTable.Add(glyph);
                 tmp.characterTable.Add(new TMP_Character(code, tmp, glyph));

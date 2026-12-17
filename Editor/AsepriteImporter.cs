@@ -203,6 +203,7 @@ namespace UnityEditor.U2D.Aseprite
                 var layersFromFile = ExtractLayersFromFile(asepriteFile, m_CanvasSize);
                 
                 // Process layers
+                m_ComposedSlices.Clear();
                 ImportHierarchy(ctx, layersFromFile);
                 var sliceGroups = layersFromFile.FindAll(l => l.layerType == LayerTypes.Group && l.name.StartsWith("Slice - ", StringComparison.Ordinal));
                 FilterOutLayers(layersFromFile, includeHiddenLayers);

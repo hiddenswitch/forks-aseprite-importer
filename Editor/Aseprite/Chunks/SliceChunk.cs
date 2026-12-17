@@ -23,6 +23,14 @@ namespace UnityEditor.U2D.Aseprite
             public readonly RectInt? center;
             public readonly Vector2Int? pivot;
 
+            internal Key(RectInt area)
+            {
+                frame = 0;
+                bounds = area;
+                center = null;
+                pivot = null;
+            }
+
             internal Key(BinaryReader reader, uint flags)
             {
                 frame = reader.ReadUInt32();

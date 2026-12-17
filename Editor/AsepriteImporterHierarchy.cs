@@ -19,6 +19,8 @@ namespace UnityEditor.U2D.Aseprite
         public class HierarchySettings
         {
             public bool world, canvas, toolkit;
+            [Tooltip("World only. Emit one prefab per selected folder. Its immediate children are movable sprites composed from their visible descendants.")]
+            public bool compositeChildren;
             [Tooltip("Full, case-sensitive layer or group paths separated by /, or #metadata-id")]
             public string[] roots = Array.Empty<string>();
             [Tooltip("Only project fonts explicitly cleared for redistribution. Match by SHA-256.")]
@@ -81,6 +83,11 @@ namespace UnityEditor.U2D.Aseprite
             if (!hierarchy.world && !hierarchy.canvas && !hierarchy.toolkit) return;
             var source = m_AsepriteFile.frameData.SelectMany(f => f.chunks).OfType<LayerChunk>().ToArray();
             var slices = m_AsepriteFile.frameData.SelectMany(f => f.chunks).OfType<SliceChunk>().ToArray();
+            if (hierarchy.world && hierarchy.compositeChildren)
+            {
+                ImportWorldGroups(ctx, layers, source, slices);
+                if (!hierarchy.canvas && !hierarchy.toolkit) return;
+            }
             var metadataByLayer = source.Select(l => ReadMetadata(ctx, l.dataChunk?.text)).ToArray();
             var paths = new string[layers.Count];
             var selected = new List<(Layer layer, string id, int parentNode)>();
@@ -189,7 +196,7 @@ namespace UnityEditor.U2D.Aseprite
                 ctx.LogImportWarning("Choose a first-frame hierarchy root by path or #id.");
                 return;
             }
-            if (hierarchy.world) BuildPrefab(ctx, nodes, labels, false);
+            if (hierarchy.world && !hierarchy.compositeChildren) BuildPrefab(ctx, nodes, labels, false);
             if (hierarchy.canvas) BuildPrefab(ctx, nodes, labels, true);
             if (hierarchy.toolkit)
             {

@@ -86,7 +86,8 @@ namespace UnityEditor.U2D.Aseprite
                             break;
                         case ChunkTypes.OldPalette:
                             chunk = new OldPaletteChunk(chunkHeader.chunkSize);
-                            paletteProvider = ((IPaletteProvider)chunk);
+                            // Besprited can append a legacy RGB compatibility palette after RGBA.
+                            if (paletteProvider is not PaletteChunk) paletteProvider = (IPaletteProvider)chunk;
                             break;
                         case ChunkTypes.OldPalette2:
                             chunk = new OldPaletteChunk2(chunkHeader.chunkSize);

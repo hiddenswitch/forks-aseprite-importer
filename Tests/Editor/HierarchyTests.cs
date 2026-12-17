@@ -11,6 +11,37 @@ namespace UnityEditor.U2D.Aseprite.Tests
     public class HierarchyTests
     {
         [Test]
+        public void WorldFolderComposesChildrenUsingNativeSliceAndKeepsHiddenParts()
+        {
+            var package = PackageManager.PackageInfo.FindForAssembly(typeof(AsepriteImporter).Assembly);
+            var path = $"Assets/Assembly-{Guid.NewGuid():N}.aseprite";
+            try
+            {
+                File.Copy(Path.Combine(package.resolvedPath, "Tests~", "Fixtures", "Hierarchy.aseprite"), path);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                var importer = (AsepriteImporter)AssetImporter.GetAtPath(path);
+                importer.hierarchy.world = importer.hierarchy.compositeChildren = true;
+                importer.hierarchy.roots = new[] { "Menu" };
+                EditorUtility.SetDirty(importer);
+                importer.SaveAndReimport();
+                var assets = AssetDatabase.LoadAllAssetsAtPath(path);
+                var menu = assets.OfType<GameObject>().Single(o => o.name == "Menu" && !o.transform.parent);
+                Assert.AreEqual(2, menu.transform.childCount);
+                Assert.IsFalse(menu.transform.Find("Label").gameObject.activeSelf);
+                var box = menu.transform.Find("Box").GetComponent<SpriteRenderer>();
+                Assert.AreSame(assets.OfType<Sprite>().Single(s => s.name == "Box"), box.sprite);
+                Assert.AreEqual(SpriteDrawMode.Sliced, box.drawMode);
+                Assert.AreEqual(new Vector4(1, 3, 4, 2), box.sprite.border);
+                Assert.AreEqual(new Vector2(4, 6), box.sprite.pivot);
+                Assert.AreEqual(new Vector3(7, -8, 0) / box.sprite.pixelsPerUnit, box.transform.localPosition);
+                var ids = new UnityEngine.Object[] { menu, box, box.sprite }.Select(GlobalObjectId.GetGlobalObjectIdSlow).ToArray();
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+                foreach (var id in ids) Assert.IsTrue(GlobalObjectId.GlobalObjectIdentifierToObjectSlow(id));
+            }
+            finally { AssetDatabase.DeleteAsset(path); }
+        }
+
+        [Test]
         public void NestedSlicesRasterFallbackAndStableReferences()
         {
             var root = PackageManager.PackageInfo.FindForAssembly(typeof(AsepriteImporter).Assembly).resolvedPath;

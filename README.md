@@ -6,6 +6,14 @@ Hidden Switch fork of [Unity 2D Aseprite Importer 6.0.0](https://github.com/need
 "com.unity.2d.aseprite": "https://github.com/hiddenswitch/forks-aseprite-importer.git#hiddenswitch/slices"
 ```
 
+## Import multiple world prefabs
+
+Enable **Layer hierarchy → World** and **Composite Children**. Choose each assembly folder with **Toggle hierarchy root…**. Apply, then expand the asset. Drag each named prefab into a scene, or assign the prefab reference to a GameObject field. Each prefab uses the canvas top left as its origin. Moving a child in Aseprite changes its imported local position. Keep the source .meta file.
+
+- Each immediate child becomes one SpriteRenderer. A child folder combines its visible paint layers in stack order. Hide the child itself to keep a switchable pose in the prefab, initially inactive. Frame zero supplies the pose. Use separate animated files for clips.
+- A native slice named like the child, or a folder named `Slice - Name` for a slice named `Name`, supplies the bounds, pivot and optional nine-patch. The renderer references the same named sprite subasset. Without a slice, the importer clips the combined cel bounds to the canvas and centers the pivot.
+- Use unique root names and unique child names per folder. Use normal blending and opaque folders. No user-data marker is required. Plain World mode still emits the editable per-layer hierarchy. Canvas and Toolkit keep their original layout behavior.
+
 ## Use a slice
 
 1. Draw a named [Aseprite slice](https://www.aseprite.org/docs/slices/). Optionally set a nine-patch center and pivot. Save the layered .ase or .aseprite file.
@@ -28,7 +36,7 @@ The importer recognizes `*.font.aseprite` and `*.font.ase`. This opt-in mode imp
 
 1. Draw a single frame on transparency. The importer takes the visible alpha as white ink so text color can tint it.
 2. Place one named slice per Unicode scalar, such as `U+0041` for A, `U+0067` for g, and `U+1F34B` for 🍋. Use four to six hexadecimal digits. Add a blank `U+0020` cell for space. Every cell must fit inside the atlas.
-3. Use **26 pixels of height** and put the baseline **20 pixels below the top**. Rows 20 through 25 are available for descenders. The entire cell width is the advance including side bearings and tracking. The importer trims transparent margins from each glyph while preserving the ink's placement.
+3. Use the same height for every Unicode slice. Set the baseline with the Y coordinate of each slice pivot. Without pivots the baseline is the cell bottom, except for existing 26-pixel faces where it stays at row 20. The entire cell width is the advance including side bearings and tracking. The importer trims transparent margins from each glyph while preserving the ink's placement.
 4. Save under Assets and expand the file in the Project window. For `Riviera.font.aseprite`, the subassets are `Riviera TMP` and `Riviera UI Toolkit`. Reimporting updates these in place.
 
 ### TextMesh Pro
